@@ -4,7 +4,7 @@
 
 Read the relevant user guide and [architecture](../docs/architecture.md). The guides own public behavior; source and tests establish its implementation. Resolve a disagreement before changing a guarantee. Keep changes bounded to the request and preserve unrelated work.
 
-Keep one runtime assembly/package, `net10.0`, and the public namespace `EntityFrameworkCore.PostgreSQL.Extensions`. Prefer an existing EF Core/Npgsql API when it supplies the required semantics. Use small internal components for the mechanisms in the architecture. A new feature belongs with the relevant capability family; a new project, generic ORM/UoW, SQL dispatcher, universal AST or operation registry requires a concrete need and an explicit design decision.
+Keep one runtime assembly/package, `net11.0`, and the public namespace `EntityFrameworkCore.PostgreSQL.Extensions`. Prefer an existing EF Core/Npgsql API when it supplies the required semantics. Use small internal components for the mechanisms in the architecture. A new feature belongs with the relevant capability family; a new project, generic ORM/UoW, SQL dispatcher, universal AST or operation registry requires a concrete need and an explicit design decision.
 
 ## Behavior to preserve
 

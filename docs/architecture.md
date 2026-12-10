@@ -5,7 +5,7 @@ The library provides reusable PostgreSQL-specific extensions through native EF-f
 <a id="package-design"></a>
 ## Package and integration mechanisms
 
-One packable runtime project targets `net10.0` and exposes the `EntityFrameworkCore.PostgreSQL.Extensions` namespace. Internal feature directories separate responsibilities; conceptual layers do not require extra assemblies. The repository also contains one test project, an isolated package-consumer sample and a Markdown documentation website. The library uses Apache-2.0.
+One packable runtime project targets `net11.0` and exposes the `EntityFrameworkCore.PostgreSQL.Extensions` namespace. Internal feature directories separate responsibilities; conceptual layers do not require extra assemblies. The repository also contains one test project, an isolated package-consumer sample and a Markdown documentation website. The library uses Apache-2.0.
 
 | Mechanism | Responsibility | Integration point |
 |---|---|---|
@@ -45,7 +45,7 @@ The provider generator seam is version-sensitive. Keep EF1001 suppression local 
 
 Operations require the Npgsql EF provider and connection. An existing transaction is used only when the underlying `NpgsqlTransaction` is attached to that connection. Row/advisory locks and read-only commands require an explicit transaction. Insert-ignore, clock reads and the compatibility probe may execute standalone with their documented boundaries.
 
-Connection acquisitions are balanced through EF; helpers preserve previously open connections. The caller owns transaction begin/commit/rollback, cancellation policy, retries and recovery. PostgreSQL and provider errors propagate with their native SQLSTATEs and wrappers. No application permission, lifecycle, revision, uncertain-commit or host-readiness policy enters the library.
+Connection acquisitions are balanced through EF; helpers preserve previously open connections. The caller owns transaction begin/commit/rollback, cancellation policy, retries and recovery. PostgreSQL and provider errors propagate with their native SQLSTATEs and provider exception types. No application permission, lifecycle, revision, uncertain-commit or host-readiness policy enters the library.
 
 Insert-ignore resolves metadata and typed values before opening the connection, uses native atomic conflict handling and leaves tracking untouched. Clock mapping preserves volatile evaluation semantics. Advisory text hashing remains server-side. The probe observes configured SQL target and actual server/installed-extension facts independently and never reconfigures the provider.
 

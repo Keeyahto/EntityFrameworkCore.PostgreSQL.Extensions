@@ -12,7 +12,6 @@ using Testcontainers.PostgreSql;
 
 internal static partial class Program
 {
-    private const string ImageReference = "postgres:16-alpine@sha256:33f923b05f64ca54ac4401c01126a6b92afe839a0aa0a52bc5aeb5cc958e5f20";
     private const string ResultPrefix = "PGEXT_PACKAGE_CONSUMER_RESULT:";
     private static readonly List<string> Checks = new();
 
@@ -20,13 +19,16 @@ internal static partial class Program
     {
         try
         {
-            await using var container = new PostgreSqlBuilder(ImageReference)
+            var target = PostgreSqlTestTarget.Current;
+            await using var container = new PostgreSqlBuilder(target.ImageReference)
                 .WithDatabase("pgext_consumer")
                 .WithUsername("pgext_consumer")
                 .WithPassword($"consumer-{Guid.NewGuid():N}-{Guid.NewGuid():N}")
                 .Build();
             await container.StartAsync();
             var connectionString = container.GetConnectionString();
+            var serverVersion = await target.VerifyServerAsync(connectionString);
+            var sqlTargetVersion = await VerifyCapabilityProbeAsync(connectionString);
 
             await RunRegistrationCompositionAsync(connectionString);
             await RunNodaTimeCompositionAsync(connectionString);
@@ -44,7 +46,7 @@ internal static partial class Program
             var assemblyHash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(assemblyPath))).ToLowerInvariant();
             var cachedAssemblyPath = Path.Combine(expectedPackages,
                 "entityframeworkcore.postgresql.extensions", expectedVersion.ToLowerInvariant(),
-                "lib", "net10.0", "EntityFrameworkCore.PostgreSQL.Extensions.dll");
+                "lib", "net11.0", "EntityFrameworkCore.PostgreSQL.Extensions.dll");
             var cachedAssemblyHash = Convert.ToHexString(
                 SHA256.HashData(await File.ReadAllBytesAsync(cachedAssemblyPath))).ToLowerInvariant();
             var loadedFromExpectedPackage = assemblyHash == cachedAssemblyHash
@@ -54,6 +56,9 @@ internal static partial class Program
             {
                 status = "passed",
                 checks = Checks,
+                imageReference = target.ImageReference,
+                serverVersion,
+                sqlTargetVersion,
                 loadedFromExpectedPackage,
                 loadedAssemblySha256 = assemblyHash
             }));
@@ -71,6 +76,18 @@ internal static partial class Program
             }));
             return 1;
         }
+    }
+
+    private static async Task<string> VerifyCapabilityProbeAsync(string connectionString)
+    {
+        var options = new DbContextOptionsBuilder().UseNpgsql(connectionString).Options;
+        await using var context = new DbContext(options);
+        var report = await PostgreSqlCapabilityProbe.CheckAsync(context, Array.Empty<PostgreSqlExtensionRequirement>());
+        Require(report.Outcome == PostgreSqlCapabilityOutcome.Compatible
+            && report.SqlTargetVersion == new Version(16, 0),
+            "The default Npgsql SQL target must be PostgreSQL 16 and compatible with the selected server.");
+        Checks.Add("capability-probe:default-sql-target");
+        return report.SqlTargetVersion!.ToString();
     }
 
     private static async Task RunRegistrationCompositionAsync(string connectionString)
@@ -561,7 +578,7 @@ internal static partial class Program
             {
                 var key = $"readonly-{Guid.NewGuid():N}";
                 var secondary = $"readonly-secondary-{Guid.NewGuid():N}";
-                await context.Database.ExecuteSqlInterpolatedAsync(
+                await context.Database.ExecuteSqlAsync(
                     $"INSERT INTO package_consumer.\"SmokeRecords\" (\"UniqueKey\", \"SecondaryKey\", \"Rank\", \"Payload\") VALUES ({key}, {secondary}, 0, 'readonly-probe')");
             }
             catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ReadOnlySqlTransaction)

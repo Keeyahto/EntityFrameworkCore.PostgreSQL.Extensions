@@ -8,7 +8,7 @@
 - **Данные и транзакции:** атомарная вставка одной строки с пропуском выбранного конфликта, время PostgreSQL и транзакции только для чтения.
 - **Настройка и диагностика:** явная проверка целевой версии SQL, версии сервера и необходимых расширений базы данных.
 
-Один пакет для `net10.0`, одно пространство имён: `EntityFrameworkCore.PostgreSQL.Extensions`. Текущая версия — **0.1.0-preview.6**. Доступность пакета в публичном NuGet не подтверждена; в [начале работы](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/ru/getting-started.md) описана локальная установка. API предварительной версии может меняться.
+Один пакет для `net11.0`, одно пространство имён: `EntityFrameworkCore.PostgreSQL.Extensions`. Текущая версия — **0.1.0-preview.7**. Доступность пакета в публичном NuGet не подтверждена; в [начале работы](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/ru/getting-started.md) описана локальная установка. API предварительной версии может меняться.
 
 ## Пример
 
@@ -40,6 +40,6 @@ await transaction.CommitAsync(ct);
 
 Читайте [документацию на русском](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/ru/index.md) или [English documentation](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/index.md). Руководства объединяют связанные операции и содержат примеры, ограничения и диагностику.
 
-Опорное сочетание версий: EF Core Relational `10.0.12`, Npgsql/provider `10.0.3`, PostgreSQL `16.14` и целевая версия SQL Npgsql `14.0`. Перед выбором других версий прочитайте [раздел о совместимости](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/ru/compatibility.md).
+Опорное сочетание версий: EF Core Relational `11.0.1`, Npgsql/provider `11.0.0`, PostgreSQL `16.14`, `18.4` или `19.0`. Цель генерации SQL в Npgsql по умолчанию — `16.0`. Перед выбором других версий прочитайте [раздел о совместимости](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/ru/compatibility.md).
 
 Сборка, тестирование и локальный запуск сайта описаны в [Contributing](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/CONTRIBUTING.md). Лицензия — [Apache-2.0](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/LICENSE).

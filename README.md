@@ -8,7 +8,7 @@ Typed PostgreSQL operations for Entity Framework Core and Npgsql:
 - **Data and transactions:** atomic single-row insert-ignore, PostgreSQL wall-clock access and read-only transactions.
 - **Configuration and diagnostics:** an explicit probe of the configured SQL target, server version and required database extensions.
 
-One `net10.0` package, one namespace: `EntityFrameworkCore.PostgreSQL.Extensions`. The current version is **0.1.0-preview.6**. Public NuGet availability is not established; [getting started](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/getting-started.md) explains local package installation. Preview APIs may change.
+One `net11.0` package, one namespace: `EntityFrameworkCore.PostgreSQL.Extensions`. The current version is **0.1.0-preview.7**. Public NuGet availability is not established; [getting started](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/getting-started.md) explains local package installation. Preview APIs may change.
 
 ## Example
 
@@ -40,6 +40,6 @@ The caller owns transactions, cancellation and retry policy. The other operation
 
 Read the [English documentation](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/index.md) or [документацию на русском](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/ru/index.md). Guides group related operations and include examples, constraints and troubleshooting.
 
-The reference combination is EF Core Relational `10.0.12`, Npgsql/provider `10.0.3` and PostgreSQL `16.14`, with Npgsql SQL target `14.0`. See [Compatibility](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/compatibility.md) before choosing other versions.
+The reference combination is EF Core Relational `11.0.1`, Npgsql/provider `11.0.0` and PostgreSQL `16.14`, `18.4` or `19.0`. The provider defaults to SQL target `16.0`. See [Compatibility](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/compatibility.md) before choosing other versions.
 
 For builds, tests and the local documentation website, see [Contributing](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/CONTRIBUTING.md). Licensed under [Apache-2.0](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/LICENSE).

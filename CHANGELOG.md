@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Target .NET 11 with EF Core 11 and Npgsql 11 in preview.7. Verify PostgreSQL 16.14, 18.4 and 19.0. Npgsql's default SQL target is 16.0 and its non-retrying query strategy propagates native PostgreSQL exceptions directly.
+
 - Add complete ordered UUID-set update locks within the closed root grammar, preserving exact target and ordering validation.
 - Add an offset-typed server clock expression and one-sample, whole-millisecond server expiry calculation with a representable timestamp bound.
 
@@ -12,4 +14,4 @@
 - Restrict lock queries to the documented root grammar and validate original expressions, mapping, final SQL scope, current transactions, service composition and cached selection bounds.
 - Validate insert-ignore mappings and typed values before opening a connection; preserve selected-conflict, tracking and caller-transaction semantics.
 - Add a typed single server-clock read and strengthen PostgreSQL command/provider guards.
-- Add an isolated local-package consumer and CI verification. Current local preview package version `0.1.0-preview.6` is separate from NuGet publication and stable API support.
+- Add an isolated local-package consumer and CI verification. Preview.6 remains the previous local package for .NET 10.

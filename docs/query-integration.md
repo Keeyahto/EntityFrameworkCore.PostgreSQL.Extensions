@@ -197,7 +197,7 @@ Query construction and `ToQueryString()` may happen before a transaction begins.
 
 Validation runs across original expression/model, final relational scope and command execution. It checks active services, request fulfillment and the actual `Take(1)` parameter even on cached or compiled execution. Cache reuse cannot turn a later `Take(2)` into an accepted request. Internal tags are implementation details and grant no authorization; forged/reserved text is rejected even in ordinary user tags.
 
-Cancellation propagates. PostgreSQL errors such as lock conflict (`55P03`), serialization failure (`40001`), deadlock (`40P01`) and backend termination (`57P01`) remain recognizable through native EF/Npgsql wrappers. The caller decides how to handle the failure and the transaction. See [Troubleshooting](capabilities.md#troubleshooting-api).
+Cancellation propagates. PostgreSQL errors such as lock conflict (`55P03`), serialization failure (`40001`), deadlock (`40P01`) and backend termination (`57P01`) retain their SQLSTATE. Npgsql EF Core 11's default non-retrying strategy surfaces these query failures as `PostgresException`. The caller decides how to handle the failure and the transaction. See [Troubleshooting](capabilities.md#troubleshooting-api).
 
 <a id="advisory-api"></a>
 ## AcquireTransactionAdvisoryLockAsync

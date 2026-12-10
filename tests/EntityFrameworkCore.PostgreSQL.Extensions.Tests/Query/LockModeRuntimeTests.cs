@@ -58,18 +58,18 @@ public async Task Additional_strengths_lock_the_target_and_preserve_native_sqlst
         var observer = new SqlCommandObserver();
         await using var contender = QueryTestSupport.CreateContext(fixture, observer);
         await using var contenderTransaction = await contender.Database.BeginTransactionAsync();
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => contender.Rows
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => contender.Rows
             .Where(row => row.Id == 1)
             .ForUpdate(LockWait.NoWait)
             .SingleAsync());
-        var nativeFailure = QueryTestSupport.AssertNativePostgresFailure(failure, PostgresErrorCodes.LockNotAvailable);
+        Assert.Equal(PostgresErrorCodes.LockNotAvailable, failure.SqlState);
         Assert.Contains("FOR UPDATE OF", observer.Commands.Single(), StringComparison.Ordinal);
         Assert.Contains("NOWAIT", observer.Commands.Single(), StringComparison.Ordinal);
         await contenderTransaction.RollbackAsync();
         await holderTransaction.CommitAsync();
 
         QueryTestSupport.WriteOutcome(output, "Q01-NOWAIT", "supported-pass",
-            $"executed={OneLine(observer.Commands.Single())};providerWrapper={failure.GetType().Name};sqlState={nativeFailure.SqlState};retryCount=0;release=commit");
+            $"executed={OneLine(observer.Commands.Single())};providerException={failure.GetType().Name};sqlState={failure.SqlState};retryCount=0;release=commit");
     }
 
     [Fact]

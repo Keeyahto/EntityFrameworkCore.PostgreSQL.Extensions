@@ -281,8 +281,8 @@ public static class InsertIgnoreExtensions
         return comparer is null ? Equals(value, sentinel) : comparer.Equals(value, sentinel);
     }
 
-    private static bool SameProperties(IReadOnlyList<IProperty> left, IReadOnlyList<IProperty> right)
-        => left.Count == right.Count && left.All(right.Contains);
+    private static bool SameProperties(IReadOnlyList<IPropertyBase> left, IReadOnlyList<IProperty> right)
+        => left.Count == right.Count && left.All(property => property is IProperty scalar && right.Contains(scalar));
 
     private static bool IsAnonymousType(Type type)
         => type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)

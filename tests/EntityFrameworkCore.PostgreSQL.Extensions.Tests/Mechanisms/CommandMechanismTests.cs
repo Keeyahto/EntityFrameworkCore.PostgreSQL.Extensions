@@ -217,7 +217,7 @@ public sealed class CommandMechanismTests(PostgreSqlFixture fixture)
     private static async Task InsertProbeRowAsync(ProbeContext context, int id)
     {
         const string payload = "command-test";
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"INSERT INTO \"Rows\" (\"Id\", \"PeerId\", \"Rank\", \"Payload\", \"NaturalCode\", \"CompositeLeft\", \"CompositeRight\", \"ConvertedKey\", \"IsDeleted\") VALUES ({id}, 0, 0, {payload}, {string.Concat("natural-", id)}, {string.Concat("left-", id)}, {string.Concat("right-", id)}, {string.Concat("converted-", id)}, FALSE)");
     }
 

@@ -15,7 +15,7 @@ namespace EntityFrameworkCore.PostgreSQL.Extensions.Tests.Query;
 public sealed class QueryFailureTests(PostgreSqlFixture fixture, ITestOutputHelper output)
 {
     [Fact]
-    public async Task Native_ef_nowait_error_wrapper_matches_unmarked_npgsql_control()
+    public async Task Unmarked_npgsql_nowait_control_surfaces_native_55P03()
     {
         await QueryTestSupport.SeedAsync(fixture,
             new ProbeRow { Id = 1, PeerId = 7, Rank = 10, Payload = "native-error-control" });
@@ -27,16 +27,16 @@ public sealed class QueryFailureTests(PostgreSqlFixture fixture, ITestOutputHelp
         var observer = new SqlCommandObserver();
         await using var control = QueryTestSupport.CreateNativeContext(fixture, observer);
         await using var controlTransaction = await control.Database.BeginTransactionAsync();
-        var wrapper = await Assert.ThrowsAsync<InvalidOperationException>(() => control.Rows
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => control.Rows
             .FromSqlRaw("SELECT * FROM \"Rows\" WHERE \"Id\" = 1 FOR UPDATE NOWAIT")
             .ToListAsync());
-        var native = QueryTestSupport.AssertNativePostgresFailure(wrapper, PostgresErrorCodes.LockNotAvailable);
+        Assert.Equal(PostgresErrorCodes.LockNotAvailable, failure.SqlState);
         Assert.Single(observer.Commands);
 
         await controlTransaction.RollbackAsync();
         await holderTransaction.RollbackAsync();
-        QueryTestSupport.WriteOutcome(output, "P3-native-wrapper-control", "supported-pass",
-            $"nativeSqlState={native.SqlState};providerWrapper={wrapper.GetType().Name};executed={OneLine(observer.Commands.Single())};commandCount={observer.Count}");
+        QueryTestSupport.WriteOutcome(output, "P3-native-failure-control", "supported-pass",
+            $"nativeSqlState={failure.SqlState};providerException={failure.GetType().Name};executed={OneLine(observer.Commands.Single())};commandCount={observer.Count}");
     }
 
     [Fact]
@@ -63,14 +63,14 @@ public sealed class QueryFailureTests(PostgreSqlFixture fixture, ITestOutputHelp
 
         var query = snapshot.Rows.Where(item => item.Id == 1).ForUpdate();
         var generatedSql = query.ToQueryString();
-        var wrapper = await Assert.ThrowsAsync<InvalidOperationException>(() => query.SingleAsync());
-        var native = QueryTestSupport.AssertNativePostgresFailure(wrapper, PostgresErrorCodes.SerializationFailure);
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => query.SingleAsync());
+        Assert.Equal(PostgresErrorCodes.SerializationFailure, failure.SqlState);
         Assert.Equal(2, observer.Count);
         Assert.Contains("FOR UPDATE OF", observer.Commands.Last(), StringComparison.Ordinal);
 
         await snapshotTransaction.RollbackAsync(CancellationToken.None);
         QueryTestSupport.WriteOutcome(output, "P3-serialization-40001", "native-failure-preserved",
-            $"generated={OneLine(generatedSql)};executed={OneLine(observer.Commands.Last())};backendIds={snapshotBackend},{updaterBackend};snapshotValue={oldValue};nativeSqlState={native.SqlState};providerWrapper={wrapper.GetType().Name};commands={observer.Count};rollback=after-abort");
+            $"generated={OneLine(generatedSql)};executed={OneLine(observer.Commands.Last())};backendIds={snapshotBackend},{updaterBackend};snapshotValue={oldValue};nativeSqlState={failure.SqlState};providerException={failure.GetType().Name};commands={observer.Count};rollback=after-abort");
     }
 
     [Fact]
@@ -105,12 +105,12 @@ public sealed class QueryFailureTests(PostgreSqlFixture fixture, ITestOutputHelp
         var rightWaitState = await rightWait.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("Lock", rightWaitState);
 
-        var leftFailureTask = CaptureExpectedWrapperAsync(leftTask);
-        var rightFailureTask = CaptureExpectedWrapperAsync(rightTask);
+        var leftFailureTask = CapturePostgresFailureAsync(leftTask);
+        var rightFailureTask = CapturePostgresFailureAsync(rightTask);
         var failures = await Task.WhenAll(leftFailureTask, rightFailureTask).WaitAsync(TimeSpan.FromSeconds(8));
         Assert.True((failures[0] is null) != (failures[1] is null), "Exactly one lock waiter must become the PostgreSQL deadlock victim.");
-        var deadlockWrapper = failures.SingleOrDefault(failure => failure is not null)!;
-        var native = QueryTestSupport.AssertNativePostgresFailure(deadlockWrapper, PostgresErrorCodes.DeadlockDetected);
+        var deadlock = failures.Single(failure => failure is not null)!;
+        Assert.Equal(PostgresErrorCodes.DeadlockDetected, deadlock.SqlState);
         var survivorId = failures[0] is null ? 2 : 1;
         Assert.Contains("FOR UPDATE OF", leftObserver.Commands.Last(), StringComparison.Ordinal);
         Assert.Contains("FOR UPDATE OF", rightObserver.Commands.Last(), StringComparison.Ordinal);
@@ -118,7 +118,7 @@ public sealed class QueryFailureTests(PostgreSqlFixture fixture, ITestOutputHelp
         await leftTransaction.RollbackAsync(CancellationToken.None);
         await rightTransaction.RollbackAsync(CancellationToken.None);
         QueryTestSupport.WriteOutcome(output, "P3-deadlock-40P01", "native-failure-preserved",
-            $"generated={OneLine(leftSql)}|{OneLine(rightSql)};executed={OneLine(leftObserver.Commands.Last())}|{OneLine(rightObserver.Commands.Last())};backendIds={leftBackend},{rightBackend};waitEventTypes={leftWaitState},{rightWaitState};nativeSqlState={native.SqlState};victim={deadlockWrapper.GetType().Name};survivorId={survivorId};commands={leftObserver.Count},{rightObserver.Count};rollback=after-deadlock");
+            $"generated={OneLine(leftSql)}|{OneLine(rightSql)};executed={OneLine(leftObserver.Commands.Last())}|{OneLine(rightObserver.Commands.Last())};backendIds={leftBackend},{rightBackend};waitEventTypes={leftWaitState},{rightWaitState};nativeSqlState={deadlock.SqlState};victim={deadlock.GetType().Name};survivorId={survivorId};commands={leftObserver.Count},{rightObserver.Count};rollback=after-deadlock");
     }
 
     [Fact]
@@ -149,14 +149,14 @@ public sealed class QueryFailureTests(PostgreSqlFixture fixture, ITestOutputHelp
             Assert.Equal(true, await command.ExecuteScalarAsync());
         }
 
-        var wrapper = await Assert.ThrowsAsync<InvalidOperationException>(() => queryTask);
-        var native = QueryTestSupport.AssertNativePostgresFailure(wrapper, PostgresErrorCodes.AdminShutdown);
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => queryTask);
+        Assert.Equal(PostgresErrorCodes.AdminShutdown, failure.SqlState);
         Assert.Single(observer.Commands);
         await target.Database.CloseConnectionAsync();
         await targetTransaction.DisposeAsync();
         await holderTransaction.RollbackAsync();
         QueryTestSupport.WriteOutcome(output, "P3-backend-termination", "native-failure-preserved",
-            $"generated={OneLine(generatedSql)};executed={OneLine(observer.Commands.Single())};backendId={targetBackend};waitEventType={waitEvent};nativeSqlState={native.SqlState};providerWrapper={wrapper.GetType().Name};commands={observer.Count};targetCleanup=terminated-connection-closed;holderRollback=release");
+            $"generated={OneLine(generatedSql)};executed={OneLine(observer.Commands.Single())};backendId={targetBackend};waitEventType={waitEvent};nativeSqlState={failure.SqlState};providerException={failure.GetType().Name};commands={observer.Count};targetCleanup=terminated-connection-closed;holderRollback=release");
     }
 
     private static async Task<int> BackendIdAsync(DbConnection connection, DbTransaction transaction)
@@ -199,14 +199,14 @@ public sealed class QueryFailureTests(PostgreSqlFixture fixture, ITestOutputHelp
         throw new TimeoutException($"PostgreSQL backend {backendId} did not enter a lock wait within {timeout}.");
     }
 
-    private static async Task<InvalidOperationException?> CaptureExpectedWrapperAsync(Task task)
+    private static async Task<PostgresException?> CapturePostgresFailureAsync(Task task)
     {
         try
         {
             await task;
             return null;
         }
-        catch (InvalidOperationException exception)
+        catch (PostgresException exception)
         {
             return exception;
         }

@@ -103,15 +103,6 @@ internal static partial class QueryTestSupport
 {
     private static int _environmentWritten;
 
-    public static PostgresException AssertNativePostgresFailure(Exception wrapper, string sqlState)
-    {
-        var providerWrapper = Assert.IsType<InvalidOperationException>(wrapper);
-        Assert.Contains("transient failure", providerWrapper.Message, StringComparison.OrdinalIgnoreCase);
-        var postgresException = Assert.IsType<PostgresException>(providerWrapper.InnerException);
-        Assert.Equal(sqlState, postgresException.SqlState);
-        return postgresException;
-    }
-
     public static async Task<object?> ExecuteScalarAsync(DbConnection connection, DbTransaction transaction, string sql)
     {
         await using var command = connection.CreateCommand();

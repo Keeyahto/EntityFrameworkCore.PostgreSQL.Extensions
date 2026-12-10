@@ -22,7 +22,7 @@ public static class AdvisoryLockExtensions
         var connection = PostgreSqlCommandGuard.GetConnection(database, nameof(AcquireTransactionAdvisoryLockAsync));
         PostgreSqlCommandGuard.GetCurrentTransaction(database, connection, nameof(AcquireTransactionAdvisoryLockAsync), required: true);
 
-        await database.ExecuteSqlInterpolatedAsync(
+        await database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
             cancellationToken).ConfigureAwait(false);
     }
@@ -42,7 +42,7 @@ public static class AdvisoryLockExtensions
         var connection = PostgreSqlCommandGuard.GetConnection(database, nameof(AcquireTransactionAdvisoryLockAsync));
         PostgreSqlCommandGuard.GetCurrentTransaction(database, connection, nameof(AcquireTransactionAdvisoryLockAsync), required: true);
 
-        await database.ExecuteSqlInterpolatedAsync(
+        await database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock({key})",
             cancellationToken).ConfigureAwait(false);
     }
@@ -64,7 +64,7 @@ public static class AdvisoryLockExtensions
         var connection = PostgreSqlCommandGuard.GetConnection(database, nameof(AcquireTransactionAdvisoryLockAsync));
         PostgreSqlCommandGuard.GetCurrentTransaction(database, connection, nameof(AcquireTransactionAdvisoryLockAsync), required: true);
 
-        await database.ExecuteSqlInterpolatedAsync(
+        await database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock({key1}, {key2})",
             cancellationToken).ConfigureAwait(false);
     }

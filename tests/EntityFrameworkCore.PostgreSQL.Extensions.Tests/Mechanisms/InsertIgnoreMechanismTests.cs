@@ -93,6 +93,8 @@ public sealed class InsertIgnoreMechanismTests(PostgreSqlFixture fixture, ITestO
         await using var second = MechanismDmlDatabase.CreateContext(fixture.ConnectionString);
         await using var firstTransaction = await first.Database.BeginTransactionAsync();
         await using var secondTransaction = await second.Database.BeginTransactionAsync();
+        await using var monitor = new NpgsqlConnection(fixture.ConnectionString);
+        await monitor.OpenAsync();
         using var secondCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<bool>? secondInsert = null;
 
@@ -117,7 +119,7 @@ public sealed class InsertIgnoreMechanismTests(PostgreSqlFixture fixture, ITestO
                 secondCancellation.Token);
 
             var observedWait = await WaitForBlockedCompositeInsertAsync(
-                fixture.ConnectionString,
+                monitor,
                 secondBackend,
                 firstBackend,
                 TimeSpan.FromSeconds(10));
@@ -209,14 +211,12 @@ public sealed class InsertIgnoreMechanismTests(PostgreSqlFixture fixture, ITestO
     }
 
     private static async Task<CompositeInsertWait> WaitForBlockedCompositeInsertAsync(
-        string connectionString,
+        NpgsqlConnection connection,
         int secondBackend,
         int firstBackend,
         TimeSpan timeout)
     {
         using var deadline = new CancellationTokenSource(timeout);
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(deadline.Token);
         string lastState = "no pg_stat_activity row";
 
         while (!deadline.IsCancellationRequested)

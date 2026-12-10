@@ -20,8 +20,8 @@ public sealed class CapabilityProbeTests(PostgreSqlFixture fixture)
             new[] { new PostgreSqlExtensionRequirement("plpgsql", "1.0") });
 
         Assert.Equal(PostgreSqlCapabilityOutcome.Compatible, report.Outcome);
-        Assert.Equal(new Version(14, 0), report.SqlTargetVersion);
-        Assert.Equal(16, report.ActualServerVersion?.Major);
+        Assert.Equal(new Version(16, 0), report.SqlTargetVersion);
+        AssertServerVersion(report);
         Assert.Contains(report.InstalledExtensions, extension => extension.Name == "plpgsql");
         Assert.Empty(report.UnmetRequirements);
     }
@@ -52,22 +52,23 @@ public sealed class CapabilityProbeTests(PostgreSqlFixture fixture)
         var report = await PostgreSqlCapabilityProbe.CheckAsync(context, Array.Empty<PostgreSqlExtensionRequirement>());
 
         Assert.Equal(new Version(15, 0), report.SqlTargetVersion);
-        Assert.Equal(16, report.ActualServerVersion?.Major);
+        AssertServerVersion(report);
     }
 
     [Fact]
     public async Task TargetNewerThanActualServerIsIncompatible()
     {
+        var unsupportedTarget = new Version(fixture.ExpectedServerVersion.Major + 1, 0);
         var options = new DbContextOptionsBuilder<DbContext>().UseProviderTestWarnings()
-            .UseNpgsql(fixture.ConnectionString, npgsql => npgsql.SetPostgresVersion(17, 0))
+            .UseNpgsql(fixture.ConnectionString, npgsql => npgsql.SetPostgresVersion(unsupportedTarget))
             .Options;
         await using var context = new DbContext(options);
 
         var report = await PostgreSqlCapabilityProbe.CheckAsync(context, Array.Empty<PostgreSqlExtensionRequirement>());
 
         Assert.Equal(PostgreSqlCapabilityOutcome.Incompatible, report.Outcome);
-        Assert.Equal(new Version(17, 0), report.SqlTargetVersion);
-        Assert.Equal(16, report.ActualServerVersion?.Major);
+        Assert.Equal(unsupportedTarget, report.SqlTargetVersion);
+        AssertServerVersion(report);
     }
 
     [Fact]
@@ -100,6 +101,12 @@ public sealed class CapabilityProbeTests(PostgreSqlFixture fixture)
         Assert.Equal(PostgreSqlCapabilityOutcome.Incompatible, report.Outcome);
         Assert.Null(report.SqlTargetVersion);
         Assert.Equal(System.Data.ConnectionState.Closed, context.Database.GetDbConnection().State);
+    }
+
+    private void AssertServerVersion(PostgreSqlCapabilityReport report)
+    {
+        Assert.Equal(fixture.ExpectedServerVersion.Major, report.ActualServerVersion?.Major);
+        Assert.Equal(fixture.ExpectedServerVersion.Minor, report.ActualServerVersion?.Minor);
     }
 
     private DbContext CreateNpgsqlContext()

@@ -25,7 +25,7 @@ Advisory locks, insert-ignore, the typed clock read, read-only command and capab
 <a id="target-api"></a>
 ## SQL target and connected server
 
-Npgsql's effective SQL-generation target controls translation. The server version observed through the connection is a separate fact. You may select the target through the native Npgsql configuration; the reference examples use `SetPostgresVersion(14, 0)` against PostgreSQL `16.14`.
+Npgsql's effective SQL-generation target controls translation. The server version observed through the connection is a separate fact. Npgsql EF Core 11 defaults to SQL target `16.0`. Set an explicit target through Npgsql configuration when you need one. The getting-started example uses `SetPostgresVersion(14, 0)` to show that choice.
 
 The library does not automatically change the SQL target when it connects, install extensions or probe on each query. An application decides which databases, roles and failover targets need checking and when it is safe to begin work.
 

@@ -5,7 +5,7 @@
 <a id="requirements"></a>
 ## Что понадобится
 
-Нужны .NET 10 SDK, доступ к NuGet.org и работающая база PostgreSQL с разрешением создавать таблицы. Опорное сочетание версий — EF Core Relational `10.0.12`, Npgsql/provider `10.0.3` и PostgreSQL `16.14`; точные границы описаны в [разделе о совместимости](compatibility.md). Docker нужен для провайдерных тестов репозитория; для примера с уже работающим сервером PostgreSQL он необязателен.
+Нужны .NET 11 SDK, доступ к NuGet.org и работающая база PostgreSQL с разрешением создавать таблицы. Опорное сочетание версий — EF Core Relational `11.0.1`, Npgsql/provider `11.0.0` и PostgreSQL `16.14`, `18.4` или `19.0`. Точные границы описаны в [разделе о совместимости](compatibility.md). Docker нужен для провайдерных тестов репозитория; для примера с уже работающим сервером PostgreSQL он необязателен.
 
 <a id="get-package"></a>
 ## Соберите локальный пакет
@@ -17,20 +17,20 @@ dotnet restore
 dotnet pack src/EntityFrameworkCore.PostgreSQL.Extensions --configuration Release --output artifacts/packages
 ```
 
-Архив библиотеки называется `EntityFrameworkCore.PostgreSQL.Extensions.0.1.0-preview.6.nupkg`. Создайте приложение в отдельном каталоге. Добавьте в него `Demo.csproj`:
+Архив библиотеки называется `EntityFrameworkCore.PostgreSQL.Extensions.0.1.0-preview.7.nupkg`. Создайте приложение в отдельном каталоге. Добавьте в него `Demo.csproj`:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="EntityFrameworkCore.PostgreSQL.Extensions" Version="0.1.0-preview.6" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.12" />
+    <PackageReference Include="EntityFrameworkCore.PostgreSQL.Extensions" Version="0.1.0-preview.7" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
   </ItemGroup>
 </Project>
 ```

@@ -5,7 +5,7 @@ This walkthrough creates a small console application that inserts a document if 
 <a id="requirements"></a>
 ## Requirements
 
-Use a .NET 10 SDK, access to NuGet.org and a running PostgreSQL database with permission to create tables. The reference set is EF Core Relational `10.0.12`, Npgsql/provider `10.0.3` and PostgreSQL `16.14`; see [Compatibility](compatibility.md) for the exact scope. Docker is needed for the repository's provider tests, and is optional when your example connects to an existing PostgreSQL server.
+Use a .NET 11 SDK, access to NuGet.org and a running PostgreSQL database with permission to create tables. The reference set is EF Core Relational `11.0.1`, Npgsql/provider `11.0.0` and PostgreSQL `16.14`, `18.4` or `19.0`. See [Compatibility](compatibility.md) for the exact scope. Docker is needed for the repository's provider tests, and is optional when your example connects to an existing PostgreSQL server.
 
 <a id="get-package"></a>
 ## Build a local package
@@ -17,20 +17,20 @@ dotnet restore
 dotnet pack src/EntityFrameworkCore.PostgreSQL.Extensions --configuration Release --output artifacts/packages
 ```
 
-The runtime archive is `EntityFrameworkCore.PostgreSQL.Extensions.0.1.0-preview.6.nupkg`. Use a separate directory for your application. Create `Demo.csproj` there:
+The runtime archive is `EntityFrameworkCore.PostgreSQL.Extensions.0.1.0-preview.7.nupkg`. Use a separate directory for your application. Create `Demo.csproj` there:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="EntityFrameworkCore.PostgreSQL.Extensions" Version="0.1.0-preview.6" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.12" />
+    <PackageReference Include="EntityFrameworkCore.PostgreSQL.Extensions" Version="0.1.0-preview.7" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
   </ItemGroup>
 </Project>
 ```

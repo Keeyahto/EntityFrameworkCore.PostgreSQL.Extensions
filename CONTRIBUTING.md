@@ -4,7 +4,7 @@ Read [AGENTS.md](AGENTS.md), the [code instructions](.agents/code.md), the [docu
 
 ## Build and test
 
-The runtime is a standalone .NET 10 library. `global.json` requests SDK `10.0.100`, allows `latestFeature` roll-forward and disables prereleases; the reference resolution is `10.0.401`. Restore needs NuGet access. Full PostgreSQL tests and the isolated package consumer need Docker or a compatible container runtime.
+The runtime is a standalone .NET 11 library. `global.json` requests SDK `11.0.100`, allows `latestFeature` roll-forward and disables prereleases; the reference resolution is `11.0.100`. Restore needs NuGet access. Full PostgreSQL tests and the isolated package consumer need Docker or a compatible container runtime.
 
 From the repository root:
 
@@ -20,18 +20,22 @@ For unit checks without PostgreSQL, after building:
 dotnet test --no-build --configuration Release --filter Category=Unit --logger trx
 ```
 
-The test fixture pins PostgreSQL `16.14`. Linux CI runs the full suite, packs the library and invokes the isolated package consumer. Windows CI builds and runs unit tests. Tests involving concurrency must observe actual overlapping PostgreSQL operations, use independent sessions, and bound cancellation/cleanup. A generated SQL string alone does not prove locking or atomicity. Negative shape tests run with a valid transaction, assert the intended rejection and observe zero issued commands.
+The provider suite and isolated consumer use the digest-pinned PostgreSQL matrix. Set `PGEXT_POSTGRES_VERSION` to `16.14`, `18.4` or `19.0`. The default is `16.14`. Windows CI builds, runs unit tests and packs one candidate. Each Linux matrix job runs the full provider suite and consumes that candidate archive. Tests involving concurrency must observe actual overlapping PostgreSQL operations, use independent sessions, and bound cancellation/cleanup. A generated SQL string alone does not prove locking or atomicity. Negative shape tests run with a valid transaction, assert the intended rejection and observe zero issued commands.
 
 Query changes require the relevant original-expression/model, final SQL, service-composition, compiled/cache/factory/pool and real two-session controls. Cover target/non-target locks, modes, release, cancellation and native errors as appropriate. Other mechanisms require their own positive/negative checks: selected/unrelated insert conflicts, defaults/NULL/converters/tracking, server clock semantics, read-only enforcement, probe outcomes and connection ownership. Keep native SQL and unmarked-query controls. Dependency support claims require checks for the newly claimed combinations.
 
 ## Check the package
 
 ```powershell
-dotnet pack src/EntityFrameworkCore.PostgreSQL.Extensions --no-build --configuration Release --output artifacts/packages
-pwsh ./scripts/Test-Package.ps1 -PackagePath ./artifacts/packages/EntityFrameworkCore.PostgreSQL.Extensions.0.1.0-preview.6.nupkg
+$commitTime = [long](git show -s --format=%ct HEAD)
+$timestamp = [DateTimeOffset]::FromUnixTimeSeconds($commitTime).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+dotnet pack src/EntityFrameworkCore.PostgreSQL.Extensions --configuration Release "-p:DeterministicTimestamp=$timestamp" --output artifacts/packages
+pwsh ./scripts/Test-Package.ps1 -PackagePath ./artifacts/packages/EntityFrameworkCore.PostgreSQL.Extensions.0.1.0-preview.7.nupkg
 ```
 
 The runner copies the supplied archive into a fresh local feed/cache, restores and builds the tracked consumer template outside the checkout, verifies the package/loaded assembly bytes, and executes against PostgreSQL. It uses a `PackageReference` with no source/project reference. `-EvidenceDirectory` may point to ignored `artifacts/` or an external directory; `-KeepWorkspace` retains the temporary workspace for diagnosis. Keep results in the response/PR and temporary artifacts outside version control.
+
+For reproducible Windows packaging, build from the exact source commit with LF checkout bytes and SDK 11.0.100. Reuse the commit-derived UTC timestamp for each build. Use the same runtime archive for each selected PostgreSQL version.
 
 Inspect package identity, dependency intervals, license, embedded README, XML documentation and source metadata when they change. Package construction, provider execution, isolated consumption and publication are separate checks. Versioned artifacts already selected by consumers remain immutable; a README-only repack is still a different archive. Local documentation development does not authorize replacing an adopted package under the same version or publishing a new release.
 

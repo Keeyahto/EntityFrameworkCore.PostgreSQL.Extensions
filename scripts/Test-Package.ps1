@@ -24,6 +24,7 @@ $libraryDllSha256 = $null
 $loadedLibraryDllSha256 = $null
 $cachedPackageSha256 = $null
 $consumerChecks = @()
+$provider = $null
 $workspaceRoot = $null
 $tempDllPath = $null
 $tempDllOwned = $false
@@ -135,6 +136,7 @@ function Write-NeutralEvidence {
         packageLibraryDllSha256 = $libraryDllSha256
         loadedLibraryDllSha256 = $loadedLibraryDllSha256
         consumerChecks = $consumerChecks
+        provider = $provider
         checks = $Checks
         failureStage = $failureStage
         failureType = $failureType
@@ -177,9 +179,9 @@ try {
             throw 'The package version is not a safe NuGet version token.'
         }
 
-        $dllEntry = $archive.GetEntry('lib/net10.0/EntityFrameworkCore.PostgreSQL.Extensions.dll')
+        $dllEntry = $archive.GetEntry('lib/net11.0/EntityFrameworkCore.PostgreSQL.Extensions.dll')
         if ($null -eq $dllEntry) {
-            throw 'The package does not contain the required net10.0 library assembly.'
+            throw 'The package does not contain the required net11.0 library assembly.'
         }
         $tempDllPath = Join-Path ([System.IO.Path]::GetTempPath()) ("pgext-package-dll-{0}.dll" -f $workspaceToken)
         $entryStream = $dllEntry.Open()
@@ -278,6 +280,11 @@ try {
         $failureStage = 'run'
         $failureType = [string]$consumerResult.failureType
         throw 'The package-consumer executable reported a failed check.'
+    }
+    $provider = [ordered]@{
+        imageReference = [string]$consumerResult.imageReference
+        serverVersion = [string]$consumerResult.serverVersion
+        sqlTargetVersion = [string]$consumerResult.sqlTargetVersion
     }
     $commandChecks.realPostgreSqlConsumer = $true
 

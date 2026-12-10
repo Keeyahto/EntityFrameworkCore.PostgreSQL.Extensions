@@ -12,11 +12,15 @@ public sealed class PostgreSqlCollection : ICollectionFixture<PostgreSqlFixture>
 }
 
 /// <summary>
-/// Owns one isolated PostgreSQL 16 instance for real-provider tests.
+/// Owns one isolated PostgreSQL instance for real-provider tests.
 /// </summary>
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
-    public const string ImageReference = "postgres:16-alpine@sha256:33f923b05f64ca54ac4401c01126a6b92afe839a0aa0a52bc5aeb5cc958e5f20";
+    private static readonly PostgreSqlTestTarget Target = PostgreSqlTestTarget.Current;
+
+    public static string ImageReference => Target.ImageReference;
+
+    public Version ExpectedServerVersion => Target.ServerVersion;
     private static string? _observedServerVersion;
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(ImageReference)
@@ -32,18 +36,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
+        _observedServerVersion = await Target.VerifyServerAsync(ConnectionString);
         await using var context = CreateContext();
         await context.Database.EnsureCreatedAsync();
-        var serverVersion = await context.Database
-            .SqlQueryRaw<int>("SELECT current_setting('server_version_num')::int AS \"Value\"")
-            .SingleAsync();
-        _observedServerVersion = await context.Database
-            .SqlQueryRaw<string>("SELECT current_setting('server_version') AS \"Value\"")
-            .SingleAsync();
-        if (serverVersion / 10000 != 16)
-        {
-            throw new InvalidOperationException($"The PostgreSQL fixture must run major version 16, actual server_version_num={serverVersion}.");
-        }
     }
 
     public ProbeContext CreateContext(bool enableExtensions = false)
