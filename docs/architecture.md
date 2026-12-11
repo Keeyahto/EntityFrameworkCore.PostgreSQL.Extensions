@@ -12,7 +12,7 @@ One packable runtime project targets `net11.0` and exposes the `EntityFrameworkC
 | Query integration | Row locks on an exact mapped table occurrence | Typed query marker, expression interceptor, structural SQL generator and execution validation |
 | Scalar expression integration | PostgreSQL clock expressions | Additive EF `DbFunction` mapping |
 | Transaction-scoped commands | Advisory locks and read-only command | Parameterized/native `DatabaseFacade` commands in a borrowed transaction |
-| Metadata-aware DML | One-row selected-key insert-ignore | Finalized EF mappings, quoted identifiers, typed parameters and direct execution |
+| Metadata-aware DML | One-row selected-key insert-ignore and PostgreSQL 19 primary-key insert-or-lock | Finalized EF mappings, quoted identifiers, typed parameters, direct execution and EF entity materialization |
 
 The typed clock read and capability probe use narrow connection/transaction-aware paths. Mechanisms remain independent; they require no common operation interface or dispatcher. Native EF/Npgsql support is preferred when it supplies the necessary semantics. Extend the relevant mechanism when adding capabilities, and justify any new abstraction with actual shared behavior.
 
@@ -43,11 +43,11 @@ The provider generator seam is version-sensitive. Keep EF1001 suppression local 
 <a id="execution-design"></a>
 ## Execution and resource ownership
 
-Operations require the Npgsql EF provider and connection. An existing transaction is used only when the underlying `NpgsqlTransaction` is attached to that connection. Row/advisory locks and read-only commands require an explicit transaction. Insert-ignore, clock reads and the compatibility probe may execute standalone with their documented boundaries.
+Operations require the Npgsql EF provider and connection. An existing transaction is used only when the underlying `NpgsqlTransaction` is attached to that connection. Row/advisory locks, read-only commands and `InsertOrLockAsync` require an explicit transaction. Insert-ignore, clock reads and the compatibility probe may execute standalone with their documented boundaries. `InsertOrLockAsync` checks the connected server is PostgreSQL 19 or later before issuing its DML; its target SQL version remains configured independently.
 
 Connection acquisitions are balanced through EF; helpers preserve previously open connections. The caller owns transaction begin/commit/rollback, cancellation policy, retries and recovery. PostgreSQL and provider errors propagate with their native SQLSTATEs and provider exception types. No application permission, lifecycle, revision, uncertain-commit or host-readiness policy enters the library.
 
-Insert-ignore resolves metadata and typed values before opening the connection, uses native atomic conflict handling and leaves tracking untouched. Clock mapping preserves volatile evaluation semantics. Advisory text hashing remains server-side. The probe observes configured SQL target and actual server/installed-extension facts independently and never reconfigures the provider.
+Insert-ignore and insert-or-lock resolve metadata and typed values before the DML command, use native atomic conflict handling and preserve caller-owned transactions. Insert-ignore leaves tracking untouched; insert-or-lock uses EF materialization with an explicit tracking choice. Clock mapping preserves volatile evaluation semantics. Advisory text hashing remains server-side. The probe observes configured SQL target and actual server/installed-extension facts independently and never reconfigures the provider.
 
 The expiry read uses one materialized server-clock sample and parameterized whole-millisecond interval arithmetic. Its literal timestamp cap preserves the representable .NET boundary independently of provider infinity conversions. DateTime and DateTimeOffset clock mappings share the same volatile PostgreSQL function; separate expression occurrences retain separate evaluations.
 

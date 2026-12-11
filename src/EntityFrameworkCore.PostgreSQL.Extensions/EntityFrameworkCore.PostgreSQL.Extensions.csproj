@@ -2,9 +2,9 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>EntityFrameworkCore.PostgreSQL.Extensions</PackageId>
-    <Version>0.1.0-preview.7</Version>
+    <Version>0.1.0-preview.8</Version>
     <Authors>Keeyahto</Authors>
-    <Description>Typed PostgreSQL row locks, transaction advisory locks, atomic insert-ignore and database time for Entity Framework Core.</Description>
+    <Description>Typed PostgreSQL row locks, transaction advisory locks, atomic insert-ignore, PostgreSQL 19 insert-or-lock and database time for Entity Framework Core.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

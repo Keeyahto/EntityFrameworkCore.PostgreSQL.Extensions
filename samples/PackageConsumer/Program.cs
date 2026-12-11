@@ -33,6 +33,10 @@ internal static partial class Program
             await RunRegistrationCompositionAsync(connectionString);
             await RunNodaTimeCompositionAsync(connectionString);
             await RunProviderSmokeAsync(connectionString);
+            if (target.ServerVersion.Major >= 19)
+            {
+                await RunInsertOrLockAsync(connectionString);
+            }
             await RunDefaultSchemaInsertIgnoreAsync(connectionString);
             await RunSmallIntegerRowLockAsync(connectionString);
             await RunOrderedSetAndExpiryAsync(connectionString);
@@ -267,6 +271,44 @@ internal static partial class Program
         await VerifyClockAsync(context);
         await VerifyReadOnlyAndProbeAsync(context);
         Checks.Add("provider:real-postgresql-contract");
+    }
+
+    private static async Task RunInsertOrLockAsync(string connectionString)
+    {
+        var observer = new SelectObserver();
+        var options = new DbContextOptionsBuilder<SmokeContext>()
+            .UseNpgsql(connectionString, npgsql =>
+            {
+                npgsql.UsePostgreSqlExtensions();
+                npgsql.UseNodaTime();
+            })
+            .AddInterceptors(observer)
+            .Options;
+
+        await using var context = new SmokeContext(options);
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var inserted = await context.InsertOrLockAsync(
+            NewRecord(8101, "insert-or-lock-created"),
+            row => row.Id,
+            tracking: false);
+        Require(inserted.Id == 8101, "InsertOrLockAsync did not return the inserted row.");
+        Require(context.ChangeTracker.Entries<SmokeRecord>().Count() == 0,
+            "InsertOrLockAsync tracked the returned row when tracking was disabled.");
+
+        var conflict = await context.InsertOrLockAsync(
+            NewRecord(8101, "insert-or-lock-conflicting"),
+            row => row.Id,
+            tracking: true);
+        Require(conflict.Id == 8101 && conflict.UniqueKey == "insert-or-lock-created",
+            "InsertOrLockAsync did not preserve and return the existing row.");
+        Require(context.Entry(conflict).State == EntityState.Unchanged,
+            "InsertOrLockAsync did not materialize the result as a tracked entity.");
+        Require(observer.Commands.Count == 2
+            && observer.Commands.All(command => command.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase)
+                && command.Contains("ON CONFLICT ON CONSTRAINT \"PK_SmokeRecords\" DO SELECT FOR UPDATE", StringComparison.Ordinal)),
+            "The packaged InsertOrLockAsync calls did not execute one native PostgreSQL 19 DML command each.");
+        await transaction.RollbackAsync();
+        Checks.Add("insert-or-lock:postgresql-19-package-consumer-tracking-and-conflict");
     }
 
     private static async Task RunDefaultSchemaInsertIgnoreAsync(string connectionString)
@@ -645,7 +687,7 @@ internal sealed class SmokeContext(DbContextOptions<SmokeContext> options) : DbC
         modelBuilder.Entity<SmokeRecord>(entity =>
         {
             entity.ToTable("SmokeRecords", "package_consumer");
-            entity.HasKey(row => row.Id);
+            entity.HasKey(row => row.Id).HasName("PK_SmokeRecords");
             entity.Property(row => row.UniqueKey).IsRequired();
             entity.Property(row => row.SecondaryKey).IsRequired();
             entity.Property(row => row.Payload).IsRequired();

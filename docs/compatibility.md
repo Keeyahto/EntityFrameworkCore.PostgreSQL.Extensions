@@ -1,6 +1,6 @@
 # Compatibility
 
-These guides describe package **0.1.0-preview.7**, one `net11.0` runtime assembly. The API is a preview and may change. Public NuGet package availability and a stable API commitment have not been established. [Getting started](getting-started.md) uses a locally built package.
+These guides describe package **0.1.0-preview.8**, one `net11.0` runtime assembly. The API is a preview and may change. Public NuGet package availability and a stable API commitment have not been established. [Getting started](getting-started.md) uses a locally built package.
 
 <a id="reference-api"></a>
 ## Reference combination
@@ -22,7 +22,7 @@ These guides describe package **0.1.0-preview.7**, one `net11.0` runtime assembl
 | `18.4` | `postgres:18@sha256:32ca0af8e77bfb8c6610c488e4691f83f972a3e9e64d3b02facf3ab111ad5500` |
 | `19.0` | `postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e` |
 
-Each row selects the server for both the full provider suite and the isolated package consumer. The context-isolation and capability checks also exercise explicit SQL targets 14.0 and 15.0 on these servers. Server compatibility is confined to the table.
+Each row selects the server for the full provider suite and isolated package consumer. `InsertOrLockAsync` requires PostgreSQL 19 or later; current provider and package-consumer checks exercise PostgreSQL 19.0 using the pinned image. PostgreSQL 16.14 and 18.4 continue to cover the existing APIs. The context-isolation and capability checks also exercise explicit SQL targets 14.0 and 15.0 on these servers. Server compatibility is confined to the table.
 
 The SDK request permits feature-band roll-forward; consumers are not required to pin SDK `11.0.100`. The library does not change a consuming application's SDK policy.
 
@@ -39,7 +39,7 @@ The row-lock SQL generator uses version-sensitive provider internals. Updating E
 | Family | Current scope |
 |---|---|
 | [Locking](query-integration.md) | Closed root-entity grammar, complete ordered UUID sets and transaction-scoped advisory keys; general JOIN/projection remains outside the lock grammar |
-| [Data and transactions](internal-mechanisms.md) | One-row selected-key insert-ignore, clock mapping/typed read and read-only command with documented mapping and transaction limits |
+| [Data and transactions](internal-mechanisms.md) | One-row selected-key insert-ignore, PostgreSQL 19 primary-key insert-or-lock, clock mapping/typed read and read-only command with documented mapping and transaction limits |
 | [Configuration and diagnostics](capabilities.md) | Explicit read-only database requirement probe; application owns readiness and target selection |
 
 Supported registration includes normal contexts, factories and pools with the Npgsql provider; manual internal service-provider composition and competing query-generator/translator replacements are excluded. Additive NodaTime behavior is checked separately. No automatic transaction, retry or application recovery policy is supplied.

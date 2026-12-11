@@ -17,7 +17,7 @@ dotnet restore
 dotnet pack src/EntityFrameworkCore.PostgreSQL.Extensions --configuration Release --output artifacts/packages
 ```
 
-Архив библиотеки называется `EntityFrameworkCore.PostgreSQL.Extensions.0.1.0-preview.7.nupkg`. Создайте приложение в отдельном каталоге. Добавьте в него `Demo.csproj`:
+Архив библиотеки называется `EntityFrameworkCore.PostgreSQL.Extensions.0.1.0-preview.8.nupkg`. Создайте приложение в отдельном каталоге. Добавьте в него `Demo.csproj`:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -28,7 +28,7 @@ dotnet pack src/EntityFrameworkCore.PostgreSQL.Extensions --configuration Releas
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="EntityFrameworkCore.PostgreSQL.Extensions" Version="0.1.0-preview.7" />
+    <PackageReference Include="EntityFrameworkCore.PostgreSQL.Extensions" Version="0.1.0-preview.8" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
   </ItemGroup>
@@ -97,7 +97,7 @@ public sealed class DemoDb(DbContextOptions<DemoDb> options) : DbContext(options
         modelBuilder.Entity<Document>(entity =>
         {
             entity.ToTable("Documents");
-            entity.HasKey(x => x.Id);
+            entity.HasKey(x => x.Id).HasName("PK_Documents");
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.Payload).IsRequired();
         });

@@ -19,6 +19,8 @@ internal sealed class MechanismDmlContext(DbContextOptions<MechanismDmlContext> 
     public DbSet<ClientGeneratedRow> ClientGenerated => Set<ClientGeneratedRow>();
     public DbSet<ThrowingConvertedRow> ThrowingConverted => Set<ThrowingConvertedRow>();
     public DbSet<OwnedHostRow> OwnedHosts => Set<OwnedHostRow>();
+    public DbSet<InsertOrLockRow> InsertOrLockRows => Set<InsertOrLockRow>();
+    public DbSet<CompositeInsertOrLockRow> CompositeInsertOrLockRows => Set<CompositeInsertOrLockRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -137,6 +139,21 @@ internal sealed class MechanismDmlContext(DbContextOptions<MechanismDmlContext> 
             entity.Property(row => row.Id).UseIdentityByDefaultColumn();
             entity.OwnsOne(row => row.Details, owned => owned.ToTable("OwnedHosts", "mechanisms"));
         });
+
+        modelBuilder.Entity<InsertOrLockRow>(entity =>
+        {
+            entity.ToTable("InsertOrLock{Rows}", "mechanisms");
+            entity.HasKey(row => row.Id).HasName("PK_InsertOrLockRows");
+            entity.Property(row => row.Id).UseIdentityByDefaultColumn();
+            entity.Property(row => row.Payload).HasColumnName("Payload{Text}").HasDefaultValueSql("'database-default'");
+            entity.HasIndex(row => row.UniqueValue).IsUnique();
+        });
+
+        modelBuilder.Entity<CompositeInsertOrLockRow>(entity =>
+        {
+            entity.ToTable("CompositeInsertOrLockRows", "mechanisms");
+            entity.HasKey(row => new { row.Left, row.Right }).HasName("PK_CompositeInsertOrLockRows");
+        });
     }
 }
 
@@ -153,7 +170,7 @@ internal static class MechanismDmlDatabase
         await EnsureSchemaScriptAppliedAsync(connectionString);
         await using var context = CreateContext(connectionString);
         await context.Database.ExecuteSqlRawAsync(
-            "TRUNCATE TABLE mechanisms.\"IdentityDefaults\", mechanisms.\"CompositeUnique\", mechanisms.\"ConvertedUnique\", mechanisms.\"NullableUnique\", mechanisms.\"SecondaryUnique\", mechanisms.\"PartialUnique\", mechanisms.\"ShadowValues\", mechanisms.\"SplitRows\", mechanisms.\"SplitRowDetails\", mechanisms.\"NullableDefaults\", mechanisms.\"IdentityAlways\", mechanisms.\"ClientGenerated\", mechanisms.\"ThrowingConverted\", mechanisms.\"OwnedHosts\" RESTART IDENTITY");
+            "TRUNCATE TABLE mechanisms.\"IdentityDefaults\", mechanisms.\"CompositeUnique\", mechanisms.\"ConvertedUnique\", mechanisms.\"NullableUnique\", mechanisms.\"SecondaryUnique\", mechanisms.\"PartialUnique\", mechanisms.\"ShadowValues\", mechanisms.\"SplitRows\", mechanisms.\"SplitRowDetails\", mechanisms.\"NullableDefaults\", mechanisms.\"IdentityAlways\", mechanisms.\"ClientGenerated\", mechanisms.\"ThrowingConverted\", mechanisms.\"OwnedHosts\", mechanisms.\"InsertOrLock{{Rows}}\", mechanisms.\"CompositeInsertOrLockRows\" RESTART IDENTITY");
     }
 
     public static async Task EnsureSchemaScriptAppliedAsync(string connectionString)
@@ -293,4 +310,18 @@ internal sealed class OwnedHostRow
 internal sealed class OwnedMechanismDetails
 {
     public string Value { get; set; } = string.Empty;
+}
+
+internal sealed class InsertOrLockRow
+{
+    public int Id { get; set; }
+    public string UniqueValue { get; set; } = string.Empty;
+    public string Payload { get; set; } = string.Empty;
+}
+
+internal sealed class CompositeInsertOrLockRow
+{
+    public string Left { get; set; } = string.Empty;
+    public int Right { get; set; }
+    public string Payload { get; set; } = string.Empty;
 }

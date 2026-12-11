@@ -1,10 +1,11 @@
 # Data and transactions
 
-This guide covers atomic insert-ignore, PostgreSQL wall-clock access and read-only transactions. These operations use the Npgsql-backed `DbContext` or its `Database` facade and can be used without `UsePostgreSqlExtensions()`. Snippets use the model from [Getting started](getting-started.md).
+This guide covers atomic insert-ignore, PostgreSQL 19 insert-or-lock, wall-clock access and read-only transactions. These operations use the Npgsql-backed `DbContext` or its `Database` facade and can be used without `UsePostgreSqlExtensions()`. `InsertOrLockAsync` requires PostgreSQL 19 or later and an existing caller-owned EF transaction. Snippets use the model from [Getting started](getting-started.md).
 
 | Method | Result |
 |---|---|
 | [InsertIgnoreAsync](#insert-api) | Whether one row was inserted |
+| [InsertOrLockAsync](#insert-or-lock-api) | The inserted or conflicting primary-key row, locked until transaction completion |
 | [ReadClockTimestampAsync](#clock-api) | One server-clock value as UTC `DateTime` |
 | [ReadClockExpiryAsync](#clock-expiry-api) | A shared server sample and expiry as UTC `DateTimeOffset`, or no representable expiry |
 | [MapClockTimestamp / ClockTimestamp](#clock-mapping-api) | A model mapping and a server-side clock expression |
@@ -67,6 +68,47 @@ var inserted = await db.InsertIgnoreAsync(
     new Document { Id = 1, Payload = "created" }, x => x.Id, ct);
 await transaction.CommitAsync(ct);
 ```
+
+<a id="insert-or-lock-api"></a>
+## InsertOrLockAsync
+
+Create a row or return the existing row selected by its primary key, keeping that row locked in the caller's transaction. The operation requires a PostgreSQL 19 or later server, while the configured Npgsql SQL-generation target remains independent. This example uses a mapped `Document` table:
+
+```csharp
+await using var transaction = await db.Database.BeginTransactionAsync(ct);
+var record = await db.InsertOrLockAsync(
+    new Document { Id = 1, Payload = "candidate" },
+    document => document.Id,
+    tracking: false,
+    cancellationToken: ct);
+await transaction.CommitAsync(ct);
+```
+
+The method sends one native command:
+
+```sql
+INSERT INTO "Documents" ("Id", "Payload")
+VALUES ($1, $2)
+ON CONFLICT ON CONSTRAINT "PK_Documents" DO SELECT FOR UPDATE
+RETURNING "Id", "Payload";
+```
+
+PostgreSQL atomically inserts the row or selects the row that conflicts on the named primary-key constraint. The selected row is locked until the borrowed transaction completes. The operation does not update an existing row. `ON CONFLICT ON CONSTRAINT` names the primary-key arbiter directly, so same-column unique indexes with other collations or operator classes are not inferred as additional arbiters. When the primary-key conflict is absent and another uniqueness rule rejects the attempted insertion, PostgreSQL propagates SQLSTATE `23505`; PostgreSQL may resolve a primary-key conflict before evaluating other unique indexes for that attempt. PostgreSQL requires `INSERT`, `SELECT` on conflict/returned columns and `UPDATE` privilege on at least one column for `FOR UPDATE`.
+
+The public signature is:
+
+```csharp
+Task<TEntity> InsertOrLockAsync<TEntity>(this DbContext context,
+    TEntity entity, Expression<Func<TEntity, object?>> conflictTarget,
+    bool tracking, CancellationToken cancellationToken = default)
+    where TEntity : class;
+```
+
+`conflictTarget` must select all properties of the mapped primary key; a composite key uses an anonymous composite selector. The database must have a named, ordinary, non-deferrable primary-key constraint whose exact identity matches the name resolved from finalized EF relational metadata. The method uses `ON CONFLICT ON CONSTRAINT` with that metadata name and does not inspect the physical constraint definition. A missing or deferrable named arbiter is rejected by PostgreSQL; a stale metadata name that refers to another valid constraint can select the wrong arbiter, so schema/model alignment is a caller prerequisite. The entity must map to one flat table with supported scalar properties and unique case-insensitive mapped column names for `RETURNING`. Views, owned projections, inheritance, complex/shadow properties, table/view fragments, ambiguous shared-table mappings, global query filters and eager auto-includes are rejected. The operation uses the same metadata-based value generation, EF sentinels, relational type mappings, converters, parameterization and identifier quoting as `InsertIgnoreAsync`.
+
+`tracking: false` materializes the returned row without adding it to the change tracker. `tracking: true` materializes it as an unchanged tracked entity; the context must have no tracked instance of the target entity type. The supplied candidate instance is not attached. PostgreSQL must return exactly one row. If a trigger suppresses insertion or otherwise produces no returned row, the method throws `InvalidOperationException`.
+
+The method requires a current `NpgsqlTransaction` attached to the context connection. It creates no transaction, commits nothing, preserves an already-open connection and rejects retrying execution strategies. Provider/server/mapping checks that do not require a connection finish before SQL; the server-version check runs after opening the connection and before the DML command. Cancellation and native PostgreSQL failures propagate.
 
 <a id="clock-api"></a>
 ## ReadClockTimestampAsync

@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -93,6 +94,145 @@ public static class InsertIgnoreExtensions
                 0 => false,
                 1 => true,
                 _ => throw new InvalidOperationException($"InsertIgnoreAsync expected an affected-row count of zero or one, but PostgreSQL reported {affected}.")
+            };
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Inserts one entity or returns the existing entity for a conflict on its primary key, locking the returned row
+    /// until the caller-owned transaction completes. This operation requires PostgreSQL 19 or later and uses the named
+    /// primary-key constraint resolved from finalized EF relational metadata.
+    /// </summary>
+    /// <typeparam name="TEntity">The mapped entity type.</typeparam>
+    /// <param name="context">The context whose provider, connection and existing transaction are used.</param>
+    /// <param name="entity">The typed values to insert.</param>
+    /// <param name="conflictTarget">A direct selector for all primary-key properties.</param>
+    /// <param name="tracking">Whether EF tracks the returned entity.</param>
+    /// <param name="cancellationToken">The operation cancellation token.</param>
+    /// <returns>The inserted or conflicting row materialized by EF.</returns>
+    /// <exception cref="NotSupportedException">The server, entity mapping or conflict target is outside the supported shape.</exception>
+    /// <exception cref="InvalidOperationException">The operation lacks a caller-owned transaction, uses a retrying strategy, has a tracked target entity when tracking is enabled, or returns other than one row.</exception>
+    public static async Task<TEntity> InsertOrLockAsync<TEntity>(
+        this DbContext context,
+        TEntity entity,
+        Expression<Func<TEntity, object?>> conflictTarget,
+        bool tracking,
+        CancellationToken cancellationToken = default)
+        where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(conflictTarget);
+
+        var connection = PostgreSqlCommandGuard.GetConnection(context.Database, nameof(InsertOrLockAsync));
+        _ = PostgreSqlCommandGuard.GetCurrentTransaction(
+            context.Database,
+            connection,
+            nameof(InsertOrLockAsync),
+            required: true);
+        if (context.Database.CreateExecutionStrategy().RetriesOnFailure)
+        {
+            throw new InvalidOperationException("InsertOrLockAsync does not support a retrying execution strategy.");
+        }
+
+        var entityType = context.Model.FindEntityType(typeof(TEntity))
+            ?? throw new NotSupportedException($"Entity type {typeof(TEntity).Name} is not part of this EF model.");
+        var mapping = ResolveMapping(entityType);
+        var targetProperties = ReadConflictProperties(conflictTarget, entityType);
+        var primaryKey = entityType.FindPrimaryKey();
+        if (primaryKey is null || !SameProperties(primaryKey.Properties, targetProperties))
+        {
+            throw new NotSupportedException("InsertOrLockAsync requires the conflict target to contain all primary-key properties.");
+        }
+        var primaryKeyConstraintName = primaryKey.GetName(mapping.StoreObject);
+        if (string.IsNullOrWhiteSpace(primaryKeyConstraintName))
+        {
+            throw new NotSupportedException("InsertOrLockAsync requires a named primary-key constraint in the EF relational model.");
+        }
+
+        if (primaryKey.GetWithoutOverlaps() is true)
+        {
+            throw new NotSupportedException("InsertOrLockAsync does not support a WITHOUT OVERLAPS primary key.");
+        }
+
+        if (entityType.GetDeclaredQueryFilters().Count > 0)
+        {
+            throw new NotSupportedException("InsertOrLockAsync does not support entity types with a global query filter.");
+        }
+
+        if (entityType.GetNavigations().Any(navigation => navigation.IsEagerLoaded || navigation.ForeignKey.IsOwnership)
+            || entityType.GetSkipNavigations().Any(navigation => navigation.IsEagerLoaded))
+        {
+            throw new NotSupportedException("InsertOrLockAsync does not support auto-includes or owned projections.");
+        }
+
+        if (tracking && HasTrackedEntityOfType(context.ChangeTracker, entityType))
+        {
+            throw new InvalidOperationException("InsertOrLockAsync with tracking requires no currently tracked instances of the target entity type.");
+        }
+
+        var values = BuildInsertValues(entityType, mapping.StoreObject, entity);
+        var returnedColumns = entityType.GetProperties()
+            .Select(property => (Property: property, Column: property.GetColumnName(mapping.StoreObject)
+                ?? throw new NotSupportedException($"Property {property.Name} has no column in the mapped table.")))
+            .ToArray();
+        if (returnedColumns.Select(item => item.Column).Distinct(StringComparer.OrdinalIgnoreCase).Count() != returnedColumns.Length)
+        {
+            throw new NotSupportedException("InsertOrLockAsync requires unique case-insensitive RETURNING column labels.");
+        }
+
+        var tableSql = mapping.Schema is null
+            ? QuoteForRawSql(mapping.Table)
+            : $"{QuoteForRawSql(mapping.Schema)}.{QuoteForRawSql(mapping.Table)}";
+        var valueColumns = values.Count == 0
+            ? string.Empty
+            : $" ({string.Join(", ", values.Select(value => QuoteForRawSql(value.ColumnName)))})";
+        var parameterSql = values.Count == 0
+            ? string.Empty
+            : $" VALUES ({string.Join(", ", values.Select((_, index) => $"{{{index}}}"))})";
+        var conflictSql = QuoteForRawSql(primaryKeyConstraintName);
+        var returningSql = string.Join(", ", returnedColumns.Select(item => QuoteForRawSql(item.Column)));
+        var sql = values.Count == 0
+            ? $"INSERT INTO {tableSql} DEFAULT VALUES ON CONFLICT ON CONSTRAINT {conflictSql} DO SELECT FOR UPDATE RETURNING {returningSql}"
+            : $"INSERT INTO {tableSql}{valueColumns}{parameterSql} ON CONFLICT ON CONSTRAINT {conflictSql} DO SELECT FOR UPDATE RETURNING {returningSql}";
+
+        var sqlParameters = new List<object>(values.Count);
+        await using (var parameterCommand = connection.CreateCommand())
+        {
+            for (var index = 0; index < values.Count; index++)
+            {
+                var value = values[index];
+                var typeMapping = value.Property.GetRelationalTypeMapping();
+                sqlParameters.Add(typeMapping.CreateParameter(
+                    parameterCommand,
+                    $"p{index}",
+                    value.Value,
+                    value.Property.IsNullable,
+                    ParameterDirection.Input));
+            }
+        }
+
+        var query = context.Set<TEntity>().FromSqlRaw(sql, sqlParameters.ToArray());
+        var materializationQuery = tracking ? query.AsTracking() : query.AsNoTracking();
+
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (connection.PostgreSqlVersion.Major < 19)
+            {
+                throw new NotSupportedException("InsertOrLockAsync requires PostgreSQL 19 or later.");
+            }
+
+            var rows = await materializationQuery.ToListAsync(cancellationToken).ConfigureAwait(false);
+            return rows.Count switch
+            {
+                1 => rows[0],
+                0 => throw new InvalidOperationException("InsertOrLockAsync expected one returned row, but PostgreSQL returned none."),
+                _ => throw new InvalidOperationException($"InsertOrLockAsync expected one returned row, but PostgreSQL returned {rows.Count}.")
             };
         }
         finally
@@ -291,6 +431,23 @@ public static class InsertIgnoreExtensions
 
     private static string QuoteIdentifier(string identifier)
         => new NpgsqlCommandBuilder().QuoteIdentifier(identifier);
+
+    private static string QuoteForRawSql(string identifier)
+        => QuoteIdentifier(identifier).Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal);
+
+    private static bool HasTrackedEntityOfType(ChangeTracker changeTracker, IEntityType entityType)
+    {
+        var autoDetectChangesEnabled = changeTracker.AutoDetectChangesEnabled;
+        try
+        {
+            changeTracker.AutoDetectChangesEnabled = false;
+            return changeTracker.Entries().Any(entry => ReferenceEquals(entry.Metadata, entityType));
+        }
+        finally
+        {
+            changeTracker.AutoDetectChangesEnabled = autoDetectChangesEnabled;
+        }
+    }
 
     private static Expression StripConvert(Expression expression)
     {

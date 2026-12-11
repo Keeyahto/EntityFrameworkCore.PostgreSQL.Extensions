@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Target .NET 11 with EF Core 11 and Npgsql 11 in preview.7. Verify PostgreSQL 16.14, 18.4 and 19.0. Npgsql's default SQL target is 16.0 and its non-retrying query strategy propagates native PostgreSQL exceptions directly.
+- Target .NET 11 with EF Core 11 and Npgsql 11 in preview.8. Verify PostgreSQL 16.14, 18.4 and 19.0. Npgsql's default SQL target is 16.0 and its non-retrying query strategy propagates native PostgreSQL exceptions directly. `InsertOrLockAsync` requires PostgreSQL 19 and uses a caller-owned transaction.
+
+- Add `InsertOrLockAsync<TEntity>` for one-row PostgreSQL 19 insert-or-select with `FOR UPDATE`, primary-key conflict selection, EF materialization and an explicit tracking mode.
 
 - Add complete ordered UUID-set update locks within the closed root grammar, preserving exact target and ordering validation.
 - Add an offset-typed server clock expression and one-sample, whole-millisecond server expiry calculation with a representable timestamp bound.

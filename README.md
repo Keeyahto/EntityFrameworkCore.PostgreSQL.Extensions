@@ -5,10 +5,10 @@
 Typed PostgreSQL operations for Entity Framework Core and Npgsql:
 
 - **Locking:** row locks in LINQ queries and transaction-scoped advisory locks.
-- **Data and transactions:** atomic single-row insert-ignore, PostgreSQL wall-clock access and read-only transactions.
+- **Data and transactions:** atomic single-row insert-ignore, PostgreSQL 19 insert-or-lock, wall-clock access and read-only transactions.
 - **Configuration and diagnostics:** an explicit probe of the configured SQL target, server version and required database extensions.
 
-One `net11.0` package, one namespace: `EntityFrameworkCore.PostgreSQL.Extensions`. The current version is **0.1.0-preview.7**. Public NuGet availability is not established; [getting started](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/getting-started.md) explains local package installation. Preview APIs may change.
+One `net11.0` package, one namespace: `EntityFrameworkCore.PostgreSQL.Extensions`. The current version is **0.1.0-preview.8**. `InsertOrLockAsync` requires PostgreSQL 19 or later; the provider's SQL-generation target remains independent. Public NuGet availability is not established; [getting started](https://github.com/Keeyahto/EntityFrameworkCore.PostgreSQL.Extensions/blob/develop/docs/getting-started.md) explains local package installation. Preview APIs may change.
 
 ## Example
 
